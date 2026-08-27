@@ -37,6 +37,8 @@
 codex-debug/
 ├── README.md                     # 本文件：索引与方法论
 ├── TEMPLATE.md                   # 新案例的写作模板
+├── tools/
+│   └── api-push.py               # github.com 被阻断时的推送兜底（见下）
 └── cases/
     └── <YYYY-MM-DD>-<slug>/
         ├── README.md             # 案例正文：时间线 · 证据 · 根因 · 修复
@@ -45,6 +47,20 @@ codex-debug/
 ```
 
 命名规范：`<ISO 日期>-<小写连字符 slug>`，slug 描述**现象**而非结论（写案例时你还不知道结论）。
+
+### 关于 `tools/api-push.py`
+
+本仓库的首次提交是在一个 **`github.com:443` 被 TCP 重置、但 `api.github.com` 可达**的网络里完成的 —— `git push` 直接不可用。
+
+`tools/api-push.py` 用 GitHub Git Data API 复现 push：上传 blob → 建 tree → 建 commit → 移动 ref。关键在于它**沿用本地提交对象的 author / committer / 时间戳**，因此远端算出的 commit SHA 与本地逐字节一致，不会产生分叉。
+
+```bash
+export GH_TOKEN=...                                   # 不要写进任何文件
+git commit -m "..."                                   # 正常提交
+python tools/api-push.py <owner> <repo> . main        # 代替 git push
+```
+
+> 这本身就是本仓库风格的一个小样本：先测出「api 通、github.com 不通」这个事实，再针对事实构造方案，而不是反复重试同一条失败的路径。
 
 ---
 
