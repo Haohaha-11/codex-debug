@@ -1,0 +1,50 @@
+=== 单个文件的属性 ===
+$ (Get-Item -LiteralPath <PKG>\app\resources\cua_node\bin\node.exe -Force).Attributes
+Archive, Encrypted
+                ^^^^^^^^^ 找到了
+
+=== 范围：整个包 ===
+$ $f = Get-ChildItem <PKG>\app -Recurse -File -Force
+$ $f.Count
+4680
+$ ($f | ? { $_.Attributes -band [IO.FileAttributes]::Encrypted }).Count
+4680
+$ '{0:N1} MB' -f (($f | Measure-Object Length -Sum).Sum / 1MB)
+318.9 MB
+
+包内 4680 个文件、318.9 MB，无一例外全部带 Encrypted 属性。
+
+=== 是继承的还是被递归施加的？===
+$ 逐级检查祖先目录的属性
+D:\                                          Directory
+D:\Program Files                             Directory
+D:\Program Files\WindowsApps                 Hidden, Directory              <- 无 Encrypted
+D:\...\WindowsApps\OpenAI.Codex_26.820...    Directory, ReparsePoint        <- 无 Encrypted
+D:\...\OpenAI.Codex_26.820...\app            Directory, Archive, Encrypted  <- 有
+D:\...\app\resources                         Directory, Archive, Encrypted  <- 有
+D:\...\app\resources\cua_node                Directory, Archive, Encrypted  <- 有
+
+父目录干净、从 app\ 开始全部加密
+=> 不是目录继承（继承会从上到下连续），
+   而是安装完成之后，某个程序对 app\ 递归施加的。
+
+=== 当前用户有 EFS 证书吗？===
+$ cipher /y
+(无任何输出)
+=> 该用户根本没有 EFS 证书 / 公钥。
+
+CopyFileW 默认尝试为目标创建一份「同样加密」的副本，
+但系统里没有可用的 EFS 密钥 -> ERROR_ENCRYPTION_FAILED (6000)。
+这解释了 05 的全部 18 次失败。
+
+=== 新建的文件会被加密吗？（用于判断施加者是否还在活动）===
+$ 在同目录新建文件后读取属性
+移除 360 之前 : Archive, Encrypted     <- 文件过滤驱动仍在实时打标记
+移除 360 之后 : Archive                <- 干净
+
+=== 卸载后旧文件的属性会被清除吗？===
+$ 360 完全移除后重新跑 copyfile-probe.ps1
+[FAIL] 仍然 Win32 6000
+
+=> Encrypted 是**静态标记**，卸载施加者不会撤销它。
+   （见主文档 §6.3 —— 为什么这已不再构成威胁。）

@@ -1,0 +1,40 @@
+$ node cdp-exceptions.mjs 9229 "nF|rF|copyFile"
+
+已启用全异常断点，等待异常抛出…
+过滤器: /nF|rF|copyFile/
+（若目标处于重试循环中，异常通常会立刻出现）
+
+============================================================
+异常 #1
+  errno     : -4094
+  code      : UNKNOWN
+  syscall   : copyfile
+  path      : <PKG>\app\resources\cua_node\bin\node_modules\.pnpm\...\index.js
+  dest      : %LOCALAPPDATA%\OpenAI\Codex\runtimes\cua_node\.staging-<hash>-<rand>\...\index.js
+  message   : UNKNOWN: unknown error, copyfile
+  调用栈:
+    #0 copyFileSync             node:fs:2891
+    #1 nF                       file:///<PKG>/app/.vite/build/src-BqW9.js:104372
+    #2 rF                       file:///<PKG>/app/.vite/build/src-BqW9.js:104388
+
+============================================================
+异常 #2  (同上，不同文件)
+============================================================
+异常 #3  (同上，不同文件)
+============================================================
+异常 #4  (同上，不同文件)
+============================================================
+异常 #5  (同上，不同文件)
+
+已抓取 5 个异常，退出。
+
+判读
+----
+* 这些异常在没有断点的情况下**完全不可见** —— 它们立刻被 try/catch 吞掉，
+  应用改走兜底路径，日志里一个字都没有。
+  => Debugger.setPauseOnExceptions {state:'all'} 是唯一的可见性来源。
+
+* errno -4094 = libuv 的 UV_UNKNOWN，意思是「Node 不认识这个 Win32 错误码」。
+  原始错误码在映射过程中被销毁了。
+  => 看到 code: UNKNOWN 就该停止在 Node 层追问，改用 P/Invoke 直接问 Win32。
+     继续见 05。

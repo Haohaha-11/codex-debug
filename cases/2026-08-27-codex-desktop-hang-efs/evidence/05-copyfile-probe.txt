@@ -1,0 +1,39 @@
+$ .\copyfile-probe.ps1 -Source <PKG>\app\resources\cua_node\bin\...
+
+=== 对照实验 1/3：读取源文件 ===
+[OK] File.ReadAllBytes  -> 2674 字节
+     => 读权限没问题，文件内容可访问
+
+=== 对照实验 2/3：在目标目录新建文件 ===
+[OK] CreateFileW %TEMP%\probe.tmp                  -> handle 0x2A4
+[OK] CreateFileW %USERPROFILE%\probe.tmp           -> handle 0x2A8
+[OK] CreateFileW %LOCALAPPDATA%\...\probe.tmp      -> handle 0x2AC
+     => 写权限没问题，目标目录可创建文件
+
+=== 对照实验 3/3：CopyFileW（6 个源 × 3 个目标）===
+src                                   dst              result
+---                                   ---              ------
+cua_node\bin\node.exe                 %TEMP%           [FAIL] Win32 6000 (0x1770) ERROR_ENCRYPTION_FAILED
+cua_node\bin\node.exe                 %USERPROFILE%    [FAIL] Win32 6000 (0x1770) ERROR_ENCRYPTION_FAILED
+cua_node\bin\node.exe                 %LOCALAPPDATA%   [FAIL] Win32 6000 (0x1770) ERROR_ENCRYPTION_FAILED
+cua_node\bin\...\index.js             %TEMP%           [FAIL] Win32 6000 (0x1770) ERROR_ENCRYPTION_FAILED
+cua_node\bin\...\index.js             %USERPROFILE%    [FAIL] Win32 6000 (0x1770) ERROR_ENCRYPTION_FAILED
+cua_node\bin\...\index.js             %LOCALAPPDATA%   [FAIL] Win32 6000 (0x1770) ERROR_ENCRYPTION_FAILED
+cua_node\bin\...\package.json         %TEMP%           [FAIL] Win32 6000 (0x1770) ERROR_ENCRYPTION_FAILED
+...                                   ...              ...
+(18 / 18 全部失败，错误码完全一致)
+
+Win32 6000 = ERROR_ENCRYPTION_FAILED
+  「指定的文件无法加密。」
+
+判读
+----
+读成功 + 在目标目录新建文件成功 + 复制失败
+=> 问题既不在读权限，也不在写权限，
+   而在「复制」这个操作要额外携带的某种元数据。
+
+单独做任何一项测试都得不出这个结论 —— 对照实验的信息量远大于单点测试。
+下一步：那个元数据是什么？见 06。
+
+参考：目标路径长度约 180 字符，远低于 MAX_PATH 260。
+      => 此前基于 MAX_PATH 假设启用 LongPathsEnabled 属于无效修复（见主文档 §3 假设 9）。

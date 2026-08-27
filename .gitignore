@@ -1,0 +1,47 @@
+# ── 绝对不能进仓库的东西 ─────────────────────────
+# 凭据 / 密钥
+*.key
+*.pem
+*.pfx
+*.p12
+auth.json
+.env
+.env.*
+*token*
+*secret*
+*credential*
+*apikey*
+*api_key*
+
+# 应用真实配置（可能含第三方端点与私有路径）
+config.toml
+.codex-global-state.json
+
+# ── 未脱敏的原始取证数据 ─────────────────────────
+# 原始日志一律含用户名绝对路径，脱敏后再放进 evidence/
+*.raw
+*.raw.txt
+*-raw.*
+raw/
+scratch/
+private/
+
+# 崩溃转储 / 内存快照（几乎必然含敏感数据）
+*.dmp
+*.mdmp
+*.etl
+*.hprof
+
+# 服务备份 JSON 里有本机路径
+*-services-backup.json
+
+# ── 系统与编辑器杂物 ─────────────────────────────
+Thumbs.db
+desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*~

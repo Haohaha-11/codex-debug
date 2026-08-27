@@ -1,0 +1,32 @@
+$ .\enum-windows.ps1 -ProcessName ChatGPT
+
+Handle    Class               Title   Rect                     Size      Style       Visible
+------    -----               -----   ----                     ----      -----       -------
+0x000A08  Chrome_WidgetWin_0  (空)    (156,156)-(1009,646)     853x490   0x06CF0000  False
+0x000B12  Chrome_WidgetWin_0  (空)    (0,0)-(0,0)              0x0       0x96000000  False
+
+样式位分解  0x06CF0000
+--------------------------
+WS_CLIPSIBLINGS 0x04000000  ✓
+WS_CLIPCHILDREN 0x02000000  ✓
+WS_CAPTION      0x00C00000  ✓
+WS_SYSMENU      0x00080000  ✓
+WS_THICKFRAME   0x00040000  ✓
+WS_MINIMIZEBOX  0x00020000  ✓
+WS_MAXIMIZEBOX  0x00010000  ✓
+WS_VISIBLE      0x10000000  ✗  <-- 唯一缺失的位
+
+屏幕分辨率 : 2560x1600  -> 窗口矩形完全落在屏幕内，排除「窗口跑到屏幕外」
+
+补充实验
+--------
+$ ShowWindow(0x000A08, SW_SHOW)
+  ... 调用挂起 120 秒后被中断，从未返回
+
+ShowWindow 需要目标线程处理消息才能返回。它挂起 = 主线程的消息循环从未被泵送。
+与 01-thread-state.txt 的「主线程死循环」互相印证。
+
+注意（脚本实现坑）
+------------------
+EnumWindows 回调里的 Write-Output 不会进入 PowerShell 管道，
+必须写进一个脚本作用域的集合（见 scripts/enum-windows.ps1 里的 $script:rows）。

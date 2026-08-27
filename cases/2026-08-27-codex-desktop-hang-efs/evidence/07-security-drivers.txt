@@ -1,0 +1,50 @@
+=== 运行中的进程 ===
+$ Get-Process | ? ProcessName -match '360|zhudong|safesvr'
+ProcessName        Id      Path
+-----------        --      ----
+360tray            9820    (Access is denied)      <- 自我保护导致路径不可读
+ZhuDongFangYu      7104    (Access is denied)
+safesvr            10328   (Access is denied)
+
+Path 读不出来本身就是一条证据：普通进程的 Path 是可读的，
+读不到说明有内核组件在拦截对该进程的查询 —— 即「自我保护」。
+
+=== 内核驱动 ===
+$ Get-CimInstance Win32_SystemDriver | ? { $_.Name -match '^360' -and $_.State -eq 'Running' }
+
+Name            DisplayName                              StartMode  State
+----            -----------                              ---------  -----
+360FsFlt        360 File System Filter Driver            System     Running   <- mini-filter
+360Box64        360 Sandbox Driver                       System     Running   <- mini-filter
+360AntiSteal    360Safe Anti Steal File Service          Auto       Running   <- ★ 反窃密文件保护
+360AntiHijack   360 Anti Hijack Driver                   System     Running
+360AntiAttack   360 Anti Attack Driver                   System     Running
+360netmon       360 Network Monitor                      Auto       Running
+360Sensor       360 Sensor Driver                        Manual     Running
+
+★ 360AntiSteal —— "Anti Steal File Service"（反窃密 / 文件保护）
+  这类组件的典型行为就是给「需要保护」的文件批量打上加密属性。
+  时间线也吻合：包安装完成后才被加密（见 06）。
+
+=== 文件过滤驱动栈 ===
+$ fltmc filters
+Filter Name          Num Instances  Altitude  Frame
+-------------------  -------------  --------  -----
+360FsFlt                        4   389700      0
+360Box64                        4   389660      0
+WdFilter                        4   328010      0
+storqosflt                      0   244000      0
+wcifs                           2   189900      0
+bindflt                         1   409800      0
+
+360 的两个过滤驱动 altitude 高于 WdFilter（Windows Defender），
+即它们在 Defender **之前**看到每一次文件 IO —— 有能力改写属性。
+
+=== 归因结论 ===
+360安全卫士的「反窃密 / 文件保护」组件递归给 MSIX 包内文件打上 NTFS EFS
+Encrypted 属性，是本次故障的施加者。
+
+=== 一条信息偏差提醒 ===
+用户此前明确表示「我已经卸载 360 了」，而实测：3 个进程仍在运行、
+15 个服务/驱动键仍存在、install 目录仍完整。
+核实成本极低，采信代价极高。

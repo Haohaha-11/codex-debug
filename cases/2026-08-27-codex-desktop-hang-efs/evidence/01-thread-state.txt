@@ -1,0 +1,26 @@
+$ Get-CimInstance Win32_Thread -Filter "ProcessHandle=36940" |
+    Select Handle, ThreadState, ThreadWaitReason, PriorityCurrent,
+           @{n='CPUSec';e={($_.KernelModeTime + $_.UserModeTime)/1e7}} |
+    Sort CPUSec -Descending | Select -First 8
+
+Handle   ThreadState      ThreadWaitReason  Priority     CPUSec
+------   -----------      ----------------  --------     ------
+34864    2 (Running)      -                 AboveNormal  1253.8125
+37112    5 (Wait)         6 (WrQueue)       Normal          0.4218
+36948    5 (Wait)         6 (WrQueue)       Normal          0.2812
+37020    5 (Wait)         7 (WrLpcReceive)  Normal          0.1093
+37004    5 (Wait)         6 (WrQueue)       Normal          0.0625
+36992    5 (Wait)         6 (WrQueue)       Normal          0.0312
+37060    5 (Wait)         6 (WrQueue)       Normal          0.0156
+36956    5 (Wait)         6 (WrQueue)       Normal          0.0000
+
+线程总数 : 51
+Running  : 1
+Wait     : 50
+
+判读
+----
+* 单线程独占 CPU，其余全部空闲   -> 不是死锁、不是 IO 等待、不是数据库锁
+* ThreadState 恒为 Running，从不进入 Wait -> 纯 CPU 循环
+* PriorityCurrent = AboveNormal          -> Electron 主 UI 线程的特征
+=> 结论：主线程陷在一个计算循环里，消息循环得不到执行。

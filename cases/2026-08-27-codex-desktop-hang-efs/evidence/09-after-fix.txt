@@ -1,0 +1,73 @@
+=== 修复前后对比 ===
+
+指标                        修复前        修复后
+--------------------------  -----------   -----------
+应用日志行数                2 (恒定)      32+
+窗口出现                    否            是
+rendererWindowVisible       (无此日志)    true
+rendererWindowFocused       (无此日志)    true
+残留 .staging-* 目录         72            0
+启动耗时                    永不完成      秒开（命中缓存）
+主线程 CPU                  100% 持续     正常
+
+
+=== 修复前的日志（每次都精确停在这两行）===
+info Launching app agentRunId=null allowDebugMenu=false allowDevtools=false
+     allowInspectElement=false buildFlavor=prod enableSparkle=false
+     enableUpdater=true nodeEnv=undefined packaged=true platform=win32
+info Appshot hotkey inactive configured=true enabled=false platform=win32
+(EOF)
+
+
+=== 修复后的日志（节选）===
+info Launching app ... platform=win32
+info Appshot hotkey inactive configured=true enabled=false platform=win32
+info Extracting bundled node runtime ...
+info Node runtime ready hash=<hash>
+info Creating main window
+info Renderer loaded
+info Window state rendererWindowVisible=true rendererWindowFocused=true
+...
+(共 32 行)
+
+
+=== 关键一次启动的代价 ===
+清掉 72 个残留 staging 目录后，让解压完整跑完、中途不杀进程：
+
+  主线程 CPU 时间   : 约 545 秒
+  文件数            : 4663
+  体积              : 199.7 MB
+  最终缓存位置      : %LOCALAPPDATA%\OpenAI\Codex\runtimes\cua_node\<hash>\
+
+因为每个文件都走「失败的 CopyFileW -> V8 抛异常 -> 同步读 -> 同步写」的兜底
+路径，所以慢。但**只需成功一次**：之后启动直接命中缓存，不再触碰包内的加密文件。
+
+
+=== 缓存完整性校验 ===
+$ 对比源目录与缓存目录
+                        源           缓存
+文件数                  4663         4663      ✓
+目录数                  831          831       ✓
+总字节                  199.7 MB     199.7 MB  ✓
+bin\node_modules 存在   是           是        ✓
+
+
+=== 360 清理后的终态 ===
+360 进程                        : 0
+360 服务 / 驱动注册键           : 0
+system32\drivers\360*.sys       : 0
+安装目录                        : 已删除
+COM CLSID 注册项                : 已移除 32 个
+shell 图标覆盖处理器            : 已移除 1 个
+360udiskguard64.dll             : 已删除（需先结束 explorer 释放句柄）
+explorer.exe                    : 已自动重启，正常
+
+保留（按用户要求不处理）:
+  AppData\Roaming\360se6   (360 浏览器数据)
+  360 游戏大厅 / 360 软件管家
+
+
+=== 遗留的小问题（不阻塞）===
+Codex 日志中有一条非致命错误：
+  fs/readFile -> {"code":-32603,"message":"系统找不到指定的路径。(os error 3)"}
+  耗时 44ms，不影响窗口显示与功能。未进一步排查。

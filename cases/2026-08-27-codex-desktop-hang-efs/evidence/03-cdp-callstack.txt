@@ -1,0 +1,53 @@
+$ ChatGPT.exe --inspect=9229
+$ curl -s http://127.0.0.1:9229/json
+[ { "id": "...", "title": "Node.js Main Context",
+    "webSocketDebuggerUrl": "ws://127.0.0.1:9229/<uuid>" } ]
+
+$ node cdp-stack.mjs 9229
+
+target: Node.js Main Context
+
+暂停原因: other
+调用栈深度: 24
+
+  # 0  copyFileSync                 node:fs:2891
+  # 1  nF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104372
+  # 2  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104388
+  # 3  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  # 4  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  # 5  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  # 6  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  # 7  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  # 8  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  # 9  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  #10  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  #11  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  #12  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  #13  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  #14  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  #15  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  #16  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  #17  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  #18  rF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104386
+  #19  (匿名)                        file:///<PKG>/app/.vite/build/src-BqW9.js:104401
+  #20  gF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104415
+  #21  tF                           file:///<PKG>/app/.vite/build/src-BqW9.js:104430
+  #22  $P                           file:///<PKG>/app/.vite/build/src-BqW9.js:112204
+  #23  WP                           file:///<PKG>/app/.vite/build/src-BqW9.js:112260
+
+检测到递归: rF
+提示: 用 Debugger.getScriptSource 取回源码，用 Runtime.getProperties 读局部变量，
+      即可确认它正在处理哪个具体路径 / 对象。
+
+
+$ # Runtime.getProperties 读第 1 帧的局部变量
+e (源)   = <PKG>\app\resources\cua_node\bin\node_modules\.pnpm\...\index.js
+t (目标) = %LOCALAPPDATA%\OpenAI\Codex\runtimes\cua_node\.staging-<hash>-<rand>\bin\node_modules\.pnpm\...\index.js
+
+判读
+----
+应用启动时要把内置的 Node 运行时（一棵 pnpm 依赖树）从只读的 MSIX 包里
+解压到 LOCALAPPDATA，用的全是同步 API：readdirSync / mkdirSync / copyFileSync。
+全部跑在主线程上 —— 与 01/02 的观测完全一致。
+
+但栈只说明「卡在哪」，不说明「为什么慢」。继续见 04。
