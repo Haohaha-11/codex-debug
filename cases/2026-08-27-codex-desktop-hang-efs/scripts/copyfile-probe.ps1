@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     获取 CopyFileW 的原始 Win32 错误码。
 

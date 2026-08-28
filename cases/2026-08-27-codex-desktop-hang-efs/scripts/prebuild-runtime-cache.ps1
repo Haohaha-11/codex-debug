@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     绕过 CopyFileW，直接预建 Codex 的运行时缓存目录。
 

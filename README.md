@@ -25,10 +25,11 @@
 
 | 日期 | 案例 | 症状关键词 | 根因层 | 耗时 |
 |:---|:---|:---|:---|:---|
-| 2026-08-27 | [Codex 桌面版启动即卡死：一路追到 NTFS EFS 加密属性](cases/2026-08-27-codex-desktop-hang-efs/) | 无窗口 · 单核 100% · 日志停在第 2 行 | 文件系统属性 / 第三方安全软件 | ~5h |
+| 2026-08-27 | [Codex 桌面版启动即卡死：一路追到 NTFS EFS 加密属性](cases/2026-08-27-codex-desktop-hang-efs/) | 无窗口 · 单核 100% · 日志停在第 2 行 | 文件系统属性 / Windows 版本能力 | ~5h |
 
-> 📌 2026-08-28 更新：该案例在应用升级后**复发**，并推翻了原文中的一条预测。
-> 复发链、证伪过程与更快的修复见[附录 C](cases/2026-08-27-codex-desktop-hang-efs/#附录-c2026-08-28-复发--一次被证伪的预测)。
+> 📌 2026-08-28 更新：该案例在应用升级后**复发**，并推翻了原文中的两条结论 ——
+> 根因不是第三方安全软件，而是 **Windows 家庭版不支持 EFS**（本机 39/40 个 MSIX 包都带加密属性）。
+> 该根因在本机无法消除，只能绕开。见[附录 C](cases/2026-08-27-codex-desktop-hang-efs/#附录-c2026-08-28-复发--一次被证伪的预测)。
 
 <!-- 新案例请追加到本表，保持倒序 -->
 
@@ -146,10 +147,19 @@ public static extern bool CopyFileW(string src, string dst, bool failIfExists);
 - 路径已替换为环境变量（`%LOCALAPPDATA%` / `$env:ProgramFiles`），不含任何本机绝对路径
 - 运行前请通读。**照抄修改注册表和删除内核驱动是可以把系统搞到进不去的**
 
-> ⚠️ **编码注意**：脚本按 UTF-8 无 BOM 保存，注释含中文。
+> ⚠️ **编码注意**：所有 `.ps1` 均以 **UTF-8 with BOM** 保存，请勿去掉 BOM。
 > Windows PowerShell 5.1（`powershell.exe`）会按系统 ANSI 代码页（简中为 GBK）读取
-> 无 BOM 的 `.ps1`，导致中文注释乱码并可能引发语法错误。
-> 请用 **PowerShell 7+（`pwsh`）** 运行，或另存为「带 BOM 的 UTF-8」。
+> **无 BOM** 的 UTF-8 脚本，导致中文注释乱码并引发语法错误
+> （实测：9 个脚本全部报 `MissingEndParenthesisInExpression`）。
+> 加 BOM 后 5.1 与 7+ 都能正确解析 —— 本仓库已全部加上并逐个通过语法校验：
+>
+> ```powershell
+> Get-ChildItem cases\*\scripts\*.ps1 | ForEach-Object {
+>   $e = $null
+>   [void][Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$e)
+>   '{0,-32} {1}' -f $_.Name, $(if ($e.Count) { 'ERRORS: ' + $e.Count } else { 'OK' })
+> }
+> ```
 
 ---
 

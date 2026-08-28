@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     清理 Codex 桌面版残留的 .staging-* 解压目录。
 
