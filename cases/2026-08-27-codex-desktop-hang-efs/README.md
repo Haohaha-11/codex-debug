@@ -618,6 +618,23 @@ E manifest.json
 关键设计：**哈希是从 staging 目录名里读出来的，不需要知道应用的哈希算法。**
 所以以后任何一次升级都能自动适配，不用改脚本。
 
+配套的 [`scripts/install-launcher.ps1`](scripts/install-launcher.ps1) 把它装成
+一个全局命令 `codex-start`（放进默认就在 PATH 上的
+`%LOCALAPPDATA%\Microsoft\WindowsApps\`）和一个桌面快捷方式，
+以后就用它启动，不要再用开始菜单里的原图标。
+
+> **踩坑记录（与仓库里 .ps1 的坑正好相反）**：
+> 这个 `.cmd` 里最初写了中文 `REM` 注释，结果 `cmd.exe` 直接报
+> 「系统找不到指定的路径。」——`cmd.exe` 按系统 OEM 代码页（简中 936）读 `.cmd`，
+> UTF-8 的中文字节被按 936 解析后产生了破坏语法的序列。
+>
+> 于是同一个仓库里有两条相反的编码规则：
+>
+> | 文件类型 | 规则 | 原因 |
+> |:---|:---|:---|
+> | `.ps1` | **必须带 UTF-8 BOM** | PowerShell 5.1 对无 BOM 的 UTF-8 按 GBK 解析 |
+> | `.cmd` | **必须纯 ASCII** | `cmd.exe` 压根不读 UTF-8，且 BOM 也救不了 |
+
 实测（缓存命中路径）：
 
 ```
@@ -672,6 +689,7 @@ Codex 26.825.3734.0
 | [`scripts/purge-staging.ps1`](scripts/purge-staging.ps1) | 清理残留 staging 目录 |
 | [`scripts/prebuild-runtime-cache.ps1`](scripts/prebuild-runtime-cache.ps1) | 绕过 `CopyFileW` 预建运行时缓存（66 秒 vs 30 分钟） |
 | [`scripts/launch-codex.ps1`](scripts/launch-codex.ps1) | **推荐日常使用**：自动检测缓存失效并重建后启动 |
+| [`scripts/install-launcher.ps1`](scripts/install-launcher.ps1) | 把上面那个装成全局命令 `codex-start` + 桌面快捷方式 |
 | [`scripts/disable-360-services.ps1`](scripts/disable-360-services.ps1) | 禁用安全软件服务（含备份） |
 | [`scripts/cleanup-360-residue.ps1`](scripts/cleanup-360-residue.ps1) | 清理卸载残留 |
 | [`evidence/`](evidence/) | 脱敏后的日志与快照 |
