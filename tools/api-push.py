@@ -45,10 +45,11 @@ import json
 import os
 import subprocess
 import sys
-import urllib.error
-import urllib.request
+import tempfile
+import time
 
 API = "https://api.github.com"
+RETRIES = 5          # 该网络下 TLS 连接常被中途掐断，重试是必需的
 
 
 def die(msg):
@@ -74,17 +75,47 @@ def main():
         return p.stdout
 
     def api(method, path, payload=None):
-        data = json.dumps(payload).encode() if payload is not None else None
-        req = urllib.request.Request(API + path, data=data, method=method)
-        req.add_header("Authorization", "Bearer " + token)
-        req.add_header("Accept", "application/vnd.github+json")
-        req.add_header("X-GitHub-Api-Version", "2022-11-28")
-        req.add_header("Content-Type", "application/json")
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                return json.loads(r.read().decode())
-        except urllib.error.HTTPError as e:
-            raise RuntimeError("HTTP %s %s %s\n%s" % (e.code, method, path, e.read().decode(errors="replace")))
+        """
+        走 curl 而不是 urllib。
+
+        在本仓库首次提交所处的网络里，Python 的 urllib 对 api.github.com 会随机
+        抛 RemoteDisconnected / URLError（TLS 连接被中途掐断），而同一时刻 curl
+        对同一个 URL 稳定返回 200。与其调 urllib 的连接参数，不如直接用 curl。
+        """
+        tmp = os.path.join(tempfile.gettempdir(), "ghapi_%d.json" % os.getpid())
+        cmd = ["curl", "-sS", "--max-time", "120", "-o", tmp,
+               "-w", "%{http_code}", "-X", method, API + path,
+               "-H", "Authorization: Bearer " + token,
+               "-H", "Accept: application/vnd.github+json",
+               "-H", "X-GitHub-Api-Version: 2022-11-28",
+               "-H", "Content-Type: application/json"]
+        body_file = None
+        if payload is not None:
+            body_file = os.path.join(tempfile.gettempdir(), "ghbody_%d.json" % os.getpid())
+            with open(body_file, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            cmd += ["--data-binary", "@" + body_file]
+
+        last = None
+        for attempt in range(1, RETRIES + 1):
+            p = subprocess.run(cmd, capture_output=True)
+            code = p.stdout.decode(errors="replace").strip()[-3:]
+            try:
+                with open(tmp, encoding="utf-8") as fh:
+                    text = fh.read()
+            except OSError:
+                text = ""
+            if code.isdigit() and 200 <= int(code) < 300:
+                for f in (tmp, body_file):
+                    if f and os.path.exists(f):
+                        os.remove(f)
+                return json.loads(text) if text.strip() else {}
+            last = "HTTP %s %s %s\n%s" % (code or "(no response)", method, path, text[:500])
+            if code.isdigit() and 400 <= int(code) < 500:
+                raise RuntimeError(last)          # 客户端错误，重试没意义
+            if attempt < RETRIES:
+                time.sleep(2 ** (attempt - 1))
+        raise RuntimeError("%s %s 重试 %d 次后仍失败: %s" % (method, path, RETRIES, last))
 
     # ---- 远端当前的 HEAD，作为新提交的 parent ----
     try:
